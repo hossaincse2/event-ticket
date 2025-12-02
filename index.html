@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Ticket System - QR Generator & Scanner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        @media print {
+            body * { visibility: hidden; }
+            .print-ticket, .print-ticket * { visibility: visible; }
+            .print-ticket {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+            .no-print { display: none !important; }
+        }
+        
+        .ticket-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .verified-animation {
+            animation: verifyPulse 0.6s ease-in-out;
+        }
+        
+        @keyframes verifyPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .scan-border {
+            border: 3px dashed #667eea;
+            animation: scanBorder 2s infinite;
+        }
+        
+        @keyframes scanBorder {
+            0%, 100% { border-color: #667eea; }
+            50% { border-color: #764ba2; }
+        }
+
+        .ticket-shadow {
+            box-shadow: 0 20px 60px rgba(102, 126, 234, 0.4);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-50 via-blue-50 to-pink-50 min-h-screen py-8">
+    
+    <!-- Header -->
+    <div class="text-center mb-8 no-print">
+        <h1 class="text-5xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent mb-2">
+            🎫 Event Ticket System
+        </h1>
+        <p class="text-gray-600 text-lg">Generate Tickets with QR Code & Instant Verification</p>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="flex justify-center gap-4 mb-8 no-print">
+        <button onclick="showTab('form')" id="btn-form" class="px-8 py-3 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-xl font-bold shadow-lg hover:shadow-xl transition-all">
+            📝 Generate Ticket
+        </button>
+        <button onclick="showTab('scanner')" id="btn-scanner" class="px-8 py-3 bg-white text-gray-700 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all">
+            📱 Scan QR Code
+        </button>
+        <button onclick="showTab('list')" id="btn-list" class="px-8 py-3 bg-white text-gray-700 rounded-xl font-bold shadow-lg hover:shadow-xl transition-all">
+            📋 All Tickets
+        </button>
+    </div>
+
+    <div class="container mx-auto px-4 max-w-7xl">
+
+        <!-- TAB 1: FORM TO GENERATE TICKET -->
+        <div id="tab-form" class="tab-content">
+            <div class="max-w-2xl mx-auto">
+                <div class="bg-white rounded-3xl shadow-2xl p-8">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">Create Event Ticket</h2>
+                    
+                    <div class="space-y-5">
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-2">Full Name *</label>
+                            <input type="text" id="name" placeholder="Enter attendee name" 
+                                class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-purple-500 focus:outline-none transition">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-2">Email Address</label>
+                            <input type="email" id="email" placeholder="attendee@example.com" 
+                                class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-purple-500 focus:outline-none transition">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-2">Phone Number</label>
+                            <input type="tel" id="phone" placeholder="+880 123 456 7890" 
+                                class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-purple-500 focus:outline-none transition">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-2">Event Name</label>
+                            <input type="text" id="event" value="Annual Tech Conference 2024" 
+                                class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-purple-500 focus:outline-none transition">
+                        </div>
+
+                        <div>
+                            <label class="block text-gray-700 font-semibold mb-2">Event Date</label>
+                            <input type="date" id="event-date" 
+                                class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-purple-500 focus:outline-none transition">
+                        </div>
+                        
+                        <button onclick="generateTicket()" 
+                            class="w-full bg-gradient-to-r from-purple-600 to-blue-600 text-white py-4 rounded-xl font-bold text-lg hover:from-purple-700 hover:to-blue-700 transition-all shadow-lg hover:shadow-2xl">
+                            🎟️ Generate Ticket with QR Code
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: QR SCANNER -->
+        <div id="tab-scanner" class="tab-content hidden">
+            <div class="max-w-2xl mx-auto">
+                <div class="bg-white rounded-3xl shadow-2xl p-8">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">Scan QR Code</h2>
+                    
+                    <div class="scan-border rounded-2xl p-8 bg-purple-50 mb-6">
+                        <div class="text-center">
+                            <div class="text-6xl mb-4">📱</div>
+                            <p class="text-gray-700 font-semibold mb-4">Enter Ticket ID to Verify</p>
+                            <input type="text" id="scan-input" placeholder="Enter or scan Ticket ID" 
+                                class="w-full px-4 py-3 border-2 border-purple-300 rounded-xl focus:border-purple-500 focus:outline-none transition text-center text-lg font-mono">
+                            <button onclick="verifyTicket()" 
+                                class="mt-4 w-full bg-gradient-to-r from-green-500 to-emerald-600 text-white py-3 rounded-xl font-bold hover:from-green-600 hover:to-emerald-700 transition-all shadow-lg">
+                                ✓ Verify Ticket
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="verification-result" class="hidden"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: TICKETS LIST -->
+        <div id="tab-list" class="tab-content hidden">
+            <div class="bg-white rounded-3xl shadow-2xl p-8">
+                <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">All Generated Tickets</h2>
+                <div id="tickets-list" class="space-y-4"></div>
+            </div>
+        </div>
+
+        <!-- GENERATED TICKET DISPLAY (Hidden by default) -->
+        <div id="ticket-display" class="hidden mt-8">
+            <div class="max-w-3xl mx-auto">
+                <div class="bg-white rounded-3xl shadow-2xl p-8 print-ticket">
+                    <div class="ticket-gradient rounded-2xl p-8 text-white ticket-shadow">
+                        <div class="flex justify-between items-start mb-6">
+                            <div>
+                                <h3 class="text-3xl font-bold mb-2">EVENT TICKET</h3>
+                                <p class="text-purple-100" id="display-event">Annual Tech Conference 2024</p>
+                            </div>
+                            <div class="bg-white text-purple-600 px-4 py-2 rounded-lg font-bold">
+                                <div class="text-xs">TICKET ID</div>
+                                <div class="text-sm" id="display-ticket-id">TKT-XXXXX</div>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4 mb-6">
+                            <div>
+                                <div class="text-purple-200 text-sm">Attendee Name</div>
+                                <div class="text-xl font-bold" id="display-name">John Doe</div>
+                            </div>
+                            <div>
+                                <div class="text-purple-200 text-sm">Date</div>
+                                <div class="text-xl font-bold" id="display-date">Dec 15, 2024</div>
+                            </div>
+                            <div>
+                                <div class="text-purple-200 text-sm">Email</div>
+                                <div class="font-semibold" id="display-email">email@example.com</div>
+                            </div>
+                            <div>
+                                <div class="text-purple-200 text-sm">Phone</div>
+                                <div class="font-semibold" id="display-phone">+880 123 456</div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-white rounded-xl p-6 text-center">
+                            <div id="qrcode" class="flex justify-center mb-3"></div>
+                            <p class="text-gray-600 text-sm font-semibold">Scan this QR code at the venue</p>
+                        </div>
+                        
+                        <div class="mt-6 text-center text-purple-100 text-sm">
+                            <p>⚡ Powered by Event Ticket System</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex gap-4 mt-6 no-print">
+                        <button onclick="printTicket()" 
+                            class="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 text-white py-3 rounded-xl font-bold hover:from-blue-700 hover:to-purple-700 transition-all shadow-lg">
+                            🖨️ Print Ticket
+                        </button>
+                        <button onclick="resetForm()" 
+                            class="flex-1 bg-gray-200 text-gray-700 py-3 rounded-xl font-bold hover:bg-gray-300 transition-all">
+                            ➕ Create Another
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Initialize
+        let tickets = JSON.parse(localStorage.getItem('eventTickets')) || [];
+
+        // Generate unique ticket ID
+        function generateTicketID() {
+            const prefix = 'TKT';
+            const random = Math.random().toString(36).substr(2, 9).toUpperCase();
+            const timestamp = Date.now().toString().slice(-4);
+            return `${prefix}-${random}-${timestamp}`;
+        }
+
+        // Generate Ticket
+        function generateTicket() {
+            const name = document.getElementById('name').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const phone = document.getElementById('phone').value.trim();
+            const event = document.getElementById('event').value.trim();
+            const eventDate = document.getElementById('event-date').value;
+
+            if (!name) {
+                alert('⚠️ Please enter attendee name!');
+                return;
+            }
+
+            const ticketID = generateTicketID();
+            const ticket = {
+                id: ticketID,
+                name: name,
+                email: email,
+                phone: phone,
+                event: event,
+                date: eventDate || new Date().toISOString().split('T')[0],
+                checkedIn: false,
+                generatedAt: new Date().toISOString()
+            };
+
+            // Save to localStorage
+            tickets.push(ticket);
+            localStorage.setItem('eventTickets', JSON.stringify(tickets));
+
+            // Display ticket
+            displayTicket(ticket);
+        }
+
+        // Display Generated Ticket
+        function displayTicket(ticket) {
+            document.getElementById('display-name').textContent = ticket.name;
+            document.getElementById('display-email').textContent = ticket.email || 'N/A';
+            document.getElementById('display-phone').textContent = ticket.phone || 'N/A';
+            document.getElementById('display-event').textContent = ticket.event;
+            document.getElementById('display-ticket-id').textContent = ticket.id;
+            document.getElementById('display-date').textContent = formatDate(ticket.date);
+
+            // Generate QR Code
+            const qrcodeDiv = document.getElementById('qrcode');
+            qrcodeDiv.innerHTML = '';
+            new QRCode(qrcodeDiv, {
+                text: ticket.id,
+                width: 200,
+                height: 200,
+                colorDark: "#667eea",
+                colorLight: "#ffffff",
+            });
+
+            // Show ticket display
+            document.getElementById('ticket-display').classList.remove('hidden');
+            
+            // Scroll to ticket
+            document.getElementById('ticket-display').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Format Date
+        function formatDate(dateString) {
+            const options = { year: 'numeric', month: 'short', day: 'numeric' };
+            return new Date(dateString).toLocaleDateString('en-US', options);
+        }
+
+        // Verify Ticket (Scanner)
+        function verifyTicket() {
+            const ticketID = document.getElementById('scan-input').value.trim().toUpperCase();
+            
+            if (!ticketID) {
+                alert('⚠️ Please enter a ticket ID!');
+                return;
+            }
+
+            const ticket = tickets.find(t => t.id === ticketID);
+            const resultDiv = document.getElementById('verification-result');
+
+            if (!ticket) {
+                resultDiv.innerHTML = `
+                    <div class="bg-red-100 border-2 border-red-500 rounded-2xl p-6 text-center">
+                        <div class="text-6xl mb-4">❌</div>
+                        <h3 class="text-2xl font-bold text-red-700 mb-2">Invalid Ticket!</h3>
+                        <p class="text-red-600">Ticket ID not found in system</p>
+                    </div>
+                `;
+                resultDiv.classList.remove('hidden');
+                return;
+            }
+
+            if (ticket.checkedIn) {
+                resultDiv.innerHTML = `
+                    <div class="bg-orange-100 border-2 border-orange-500 rounded-2xl p-6 text-center">
+                        <div class="text-6xl mb-4">⚠️</div>
+                        <h3 class="text-2xl font-bold text-orange-700 mb-2">Already Checked In!</h3>
+                        <p class="text-orange-600 mb-3">This ticket was already used</p>
+                        <div class="bg-white rounded-xl p-4">
+                            <p class="font-bold text-gray-800">${ticket.name}</p>
+                            <p class="text-gray-600 text-sm">${ticket.event}</p>
+                        </div>
+                    </div>
+                `;
+                resultDiv.classList.remove('hidden');
+                return;
+            }
+
+            // Mark as checked in
+            ticket.checkedIn = true;
+            ticket.checkedInAt = new Date().toISOString();
+            localStorage.setItem('eventTickets', JSON.stringify(tickets));
+
+            resultDiv.innerHTML = `
+                <div class="bg-green-100 border-2 border-green-500 rounded-2xl p-6 text-center verified-animation">
+                    <div class="text-6xl mb-4">✅</div>
+                    <h3 class="text-3xl font-bold text-green-700 mb-3">Attendance Verified!</h3>
+                    <div class="bg-white rounded-xl p-6 mb-4">
+                        <p class="text-2xl font-bold text-gray-800 mb-2">${ticket.name}</p>
+                        <p class="text-gray-600 mb-1"><strong>Event:</strong> ${ticket.event}</p>
+                        <p class="text-gray-600 mb-1"><strong>Ticket ID:</strong> ${ticket.id}</p>
+                        <p class="text-gray-600"><strong>Email:</strong> ${ticket.email || 'N/A'}</p>
+                    </div>
+                    <div class="bg-green-50 rounded-lg p-3">
+                        <p class="text-green-700 font-semibold">Welcome to the event! 🎉</p>
+                    </div>
+                </div>
+            `;
+            resultDiv.classList.remove('hidden');
+            
+            // Clear input
+            document.getElementById('scan-input').value = '';
+        }
+
+        // Show All Tickets
+        function showAllTickets() {
+            const listDiv = document.getElementById('tickets-list');
+            
+            if (tickets.length === 0) {
+                listDiv.innerHTML = `
+                    <div class="text-center py-12 text-gray-500">
+                        <div class="text-6xl mb-4">📭</div>
+                        <p class="text-xl">No tickets generated yet</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listDiv.innerHTML = tickets.map(ticket => `
+                <div class="border-2 ${ticket.checkedIn ? 'border-green-300 bg-green-50' : 'border-purple-300 bg-purple-50'} rounded-xl p-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h4 class="text-xl font-bold text-gray-800">${ticket.name}</h4>
+                            <p class="text-gray-600">${ticket.event}</p>
+                            <p class="text-sm text-gray-500 font-mono mt-1">${ticket.id}</p>
+                        </div>
+                        <div class="text-right">
+                            ${ticket.checkedIn 
+                                ? '<span class="bg-green-500 text-white px-4 py-2 rounded-lg font-bold">✓ Checked In</span>' 
+                                : '<span class="bg-purple-500 text-white px-4 py-2 rounded-lg font-bold">Pending</span>'
+                            }
+                            <p class="text-xs text-gray-500 mt-2">${formatDate(ticket.date)}</p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Tab Navigation
+        function showTab(tab) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            
+            // Reset buttons
+            document.querySelectorAll('[id^="btn-"]').forEach(btn => {
+                btn.classList.remove('bg-gradient-to-r', 'from-purple-600', 'to-blue-600', 'text-white');
+                btn.classList.add('bg-white', 'text-gray-700');
+            });
+            
+            // Show selected tab
+            if (tab === 'form') {
+                document.getElementById('tab-form').classList.remove('hidden');
+                document.getElementById('btn-form').classList.remove('bg-white', 'text-gray-700');
+                document.getElementById('btn-form').classList.add('bg-gradient-to-r', 'from-purple-600', 'to-blue-600', 'text-white');
+            } else if (tab === 'scanner') {
+                document.getElementById('tab-scanner').classList.remove('hidden');
+                document.getElementById('btn-scanner').classList.remove('bg-white', 'text-gray-700');
+                document.getElementById('btn-scanner').classList.add('bg-gradient-to-r', 'from-purple-600', 'to-blue-600', 'text-white');
+                document.getElementById('verification-result').classList.add('hidden');
+            } else if (tab === 'list') {
+                document.getElementById('tab-list').classList.remove('hidden');
+                document.getElementById('btn-list').classList.remove('bg-white', 'text-gray-700');
+                document.getElementById('btn-list').classList.add('bg-gradient-to-r', 'from-purple-600', 'to-blue-600', 'text-white');
+                showAllTickets();
+            }
+        }
+
+        // Print Ticket
+        function printTicket() {
+            window.print();
+        }
+
+        // Reset Form
+        function resetForm() {
+            document.getElementById('name').value = '';
+            document.getElementById('email').value = '';
+            document.getElementById('phone').value = '';
+            document.getElementById('event-date').value = '';
+            document.getElementById('ticket-display').classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Auto-focus on scan input when scanner tab opens
+        document.getElementById('scan-input')?.addEventListener('focus', function() {
+            this.select();
+        });
+
+        // Enable Enter key for verification
+        document.getElementById('scan-input')?.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                verifyTicket();
+            }
+        });
+
+        // Set today's date as default
+        document.getElementById('event-date').valueAsDate = new Date();
+    </script>
+
+</body>
+</html>
